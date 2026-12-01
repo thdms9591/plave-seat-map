@@ -53,24 +53,53 @@ $("seatList").innerHTML=data.length?data.map(s=>`
   </div>
   <div>${safe(s.section)}구역 · ${safe(s.row_label)}열 · ${safe(s.seat_number)}번</div>
   <button type="button" class="edit-seat" data-id="${safe(s.id)}">수정</button>
+  <button type="button" class="delete-seat" data-id="${safe(s.id)}">삭제</button>
 </div>`).join(""):'<p class="empty">아직 등록된 좌석이 없어요. 첫 좌석을 등록해 보세요!</p>';
 }
-$("seatList").addEventListener("click",e=>{
- const btn=e.target.closest(".edit-seat");
- if(!btn)return;
+$("seatList").addEventListener("click", async e => {
+  const deleteBtn = e.target.closest(".delete-seat");
 
- const seat=seatsCache.find(s=>String(s.id)===btn.dataset.id);
- if(!seat)return;
+  if (deleteBtn) {
+    const id = deleteBtn.dataset.id;
 
- editingSeatId=seat.id;
- $("nickname").value=seat.nickname;
- $("section").value=seat.section;
- $("row").value=seat.row_label;
- $("number").value=seat.seat_number;
- $("showDate").value=seat.show_date||"";
+    if (!confirm("이 좌석 정보를 삭제할까요?")) return;
 
- $("seatForm").querySelector("button[type='submit']").textContent="수정 저장";
- $("formMsg").textContent="정보를 수정한 뒤 저장해 주세요.";
+    deleteBtn.disabled = true;
+
+    const { error } = await db.from("seats").delete().eq("id", id);
+
+    if (error) {
+      alert("삭제에 실패했어요.");
+      deleteBtn.disabled = false;
+      return;
+    }
+
+    if (String(editingSeatId) === String(id)) {
+      editingSeatId = null;
+      $("seatForm").reset();
+      $("seatForm").querySelector("button[type='submit']").textContent = "좌석 등록하기";
+    }
+
+    $("formMsg").textContent = "좌석 정보가 삭제됐어요.";
+    await loadSeats();
+    return;
+  }
+
+  const btn = e.target.closest(".edit-seat");
+  if (!btn) return;
+
+  const seat = seatsCache.find(s => String(s.id) === btn.dataset.id);
+  if (!seat) return;
+
+  editingSeatId = seat.id;
+  $("nickname").value = seat.nickname;
+  $("section").value = seat.section;
+  $("row").value = seat.row_label;
+  $("number").value = seat.seat_number;
+  $("showDate").value = seat.show_date || "";
+
+  $("seatForm").querySelector("button[type='submit']").textContent = "수정 저장";
+  $("formMsg").textContent = "정보를 수정한 뒤 저장해 주세요.";
 });
 $("seatForm").addEventListener("submit",async e=>{
  e.preventDefault(); if(!db){$("formMsg").textContent="공유 등록을 시작하려면 먼저 Supabase 설정이 필요해요. README를 확인해 주세요.";return;}
