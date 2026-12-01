@@ -19,10 +19,15 @@ async function loadSeats(){
  layer.innerHTML="";
  data.forEach(s=>{
   const p=coords[s.section]; if(!p)return;
-  const b=document.createElement("button");b.className="pin";b.style.left=(p[0]*100)+"%";b.style.top=(p[1]*100)+"%";
-  b.title=`${s.nickname} · ${s.section}구역 ${s.row_label}열 ${s.seat_number}번`;
-  b.setAttribute("aria-label",b.title);b.onclick=()=>toast(b.title);layer.appendChild(b);
- });
+  const b=document.createElement("button");
+b.className="pin pin-with-name";
+b.style.left=(p[0]*100)+"%";
+b.style.top=(p[1]*100)+"%";
+b.title=`${s.nickname} · ${s.section}구역 ${s.row_label}열 ${s.seat_number}번`;
+b.setAttribute("aria-label",b.title);
+b.innerHTML=`<span class="pin-dot"></span><span class="pin-name">${safe(s.nickname)}</span>`;
+b.onclick=()=>toast(b.title);
+layer.appendChild(b); });
  $("seatList").innerHTML=data.length?data.map(s=>`<div class="seat"><div><strong>${safe(s.nickname)}</strong><br><small>${safe(s.show_date||"날짜 미선택")}</small></div><div>${safe(s.section)}구역 · ${safe(s.row_label)}열 · ${safe(s.seat_number)}번</div></div>`).join(""):'<p class="empty">아직 등록된 좌석이 없어요. 첫 좌석을 등록해 보세요!</p>';
 }
 $("seatForm").addEventListener("submit",async e=>{
