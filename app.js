@@ -24,11 +24,14 @@ function nicknameColor(name) {
   return colors[Math.abs(hash) % colors.length];
 }
 function toast(msg){$("toast").textContent=msg;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",2800);}
+let editingSeatId = null;
+let seatsCache = [];
 async function loadSeats(){
  if(!db){$("count").textContent="등록 좌석 — 데이터베이스 연결 필요";$("seatList").innerHTML='<p class="empty">공유 기능을 활성화하려면 README의 Supabase 설정을 먼저 완료해 주세요.</p>';return;}
  const {data,error}=await db.from("seats").select("*").order("created_at",{ascending:false});
  if(error){$("seatList").innerHTML='<p class="empty">좌석을 불러오지 못했습니다. Supabase 설정을 확인해 주세요.</p>';return;}
  $("count").textContent=`등록 좌석 ${data.length}개`;
+ seatsCache = data;
  layer.innerHTML="";
  data.forEach(s=>{
  const p=coords[s.section]; if(!p)return;
@@ -42,17 +45,46 @@ const color = nicknameColor(s.nickname);
 b.innerHTML=`<span class="pin-dot" style="background:${color}"></span><span class="pin-name" style="background:${color}">${safe(s.nickname)}</span>`;
 b.onclick=()=>toast(b.title);
 layer.appendChild(b); });
- $("seatList").innerHTML=data.length?data.map(s=>`<div class="seat"><div><strong>${safe(s.nickname)}</strong><br><small>${safe(s.show_date||"날짜 미선택")}</small></div><div>${safe(s.section)}구역 · ${safe(s.row_label)}열 · ${safe(s.seat_number)}번</div></div>`).join(""):'<p class="empty">아직 등록된 좌석이 없어요. 첫 좌석을 등록해 보세요!</p>';
+$("seatList").innerHTML=data.length?data.map(s=>`
+<div class="seat">
+  <div>
+    <strong>${safe(s.nickname)}</strong><br>
+    <small>${safe(s.show_date||"날짜 미선택")}</small>
+  </div>
+  <div>${safe(s.section)}구역 · ${safe(s.row_label)}열 · ${safe(s.seat_number)}번</div>
+  <button type="button" class="edit-seat" data-id="${safe(s.id)}">수정</button>
+</div>`).join(""):'<p class="empty">아직 등록된 좌석이 없어요. 첫 좌석을 등록해 보세요!</p>';
 }
+$("seatList").addEventListener("click",e=>{
+ const btn=e.target.closest(".edit-seat");
+ if(!btn)return;
+
+ const seat=seatsCache.find(s=>String(s.id)===btn.dataset.id);
+ if(!seat)return;
+
+ editingSeatId=seat.id;
+ $("nickname").value=seat.nickname;
+ $("section").value=seat.section;
+ $("row").value=seat.row_label;
+ $("number").value=seat.seat_number;
+ $("showDate").value=seat.show_date||"";
+
+ $("seatForm").querySelector("button[type='submit']").textContent="수정 저장";
+ $("formMsg").textContent="정보를 수정한 뒤 저장해 주세요.";
+});
 $("seatForm").addEventListener("submit",async e=>{
  e.preventDefault(); if(!db){$("formMsg").textContent="공유 등록을 시작하려면 먼저 Supabase 설정이 필요해요. README를 확인해 주세요.";return;}
  const entry={nickname:$("nickname").value.trim(),section:$("section").value.trim().toUpperCase(),row_label:$("row").value.trim(),seat_number:$("number").value.trim(),show_date:$("showDate").value||null};
  if(!coords[entry.section]){$("formMsg").textContent="좌석 배치도에 없는 구역이에요. 구역명을 확인해 주세요.";return;}
  const btn=e.submitter;btn.disabled=true;btn.textContent="등록 중...";
- const {error}=await db.from("seats").insert(entry);
+ const {error}=editingSeatId
+ ? await db.from("seats").update(entry).eq("id",editingSeatId)
+ : await db.from("seats").insert(entry);
  btn.disabled=false;btn.textContent="좌석 등록하기";
  if(error){$("formMsg").textContent=error.code==="23505"?"이미 등록된 좌석이에요. 구역·열·번호를 확인해 주세요.":"등록에 실패했어요. 입력값을 확인해 주세요.";return;}
- $("seatForm").reset();$("formMsg").textContent="좌석이 등록됐어요! 💜";await loadSeats();
+ editingSeatId = null;
+$("seatForm").querySelector("button[type='submit']").textContent="좌석 등록하기";
+  $("seatForm").reset();$("formMsg").textContent="좌석이 등록됐어요! ";await loadSeats();
 });
 $("refresh").onclick=loadSeats;
 if(db){loadSeats();db.channel("seat-updates").on("postgres_changes",{event:"*",schema:"public",table:"seats"},loadSeats).subscribe();}
