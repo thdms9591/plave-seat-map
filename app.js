@@ -80,11 +80,14 @@ $("seatForm").addEventListener("submit",async e=>{
  const {error}=editingSeatId
  ? await db.from("seats").update(entry).eq("id",editingSeatId)
  : await db.from("seats").insert(entry);
- btn.disabled=false;btn.textContent="좌석 등록하기";
+ btn.disabled=false;
+btn.textContent=editingSeatId ? "수정 저장" : "좌석 등록하기";
  if(error){$("formMsg").textContent=error.code==="23505"?"이미 등록된 좌석이에요. 구역·열·번호를 확인해 주세요.":"등록에 실패했어요. 입력값을 확인해 주세요.";return;}
  editingSeatId = null;
 $("seatForm").querySelector("button[type='submit']").textContent="좌석 등록하기";
-  $("seatForm").reset();$("formMsg").textContent="좌석이 등록됐어요! ";await loadSeats();
+ $("seatForm").reset();
+$("formMsg").textContent="정보가 저장됐어요!";
+await loadSeats(); 
 });
 $("refresh").onclick=loadSeats;
 if(db){loadSeats();db.channel("seat-updates").on("postgres_changes",{event:"*",schema:"public",table:"seats"},loadSeats).subscribe();}
