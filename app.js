@@ -10,6 +10,19 @@ const db = clientReady ? window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON
 $("sections").innerHTML = sections.map(s=>`<option value="${s}">`).join("");
 const layer = document.createElement("div"); layer.className="pin-layer"; $("pins").appendChild(layer);
 function safe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function nicknameColor(name) {
+  const colors = [
+    "#ee36a6", "#3987e8", "#24a879",
+    "#ed8b32", "#9461d9", "#e05252",
+    "#159da8", "#c45b91", "#829b32",
+    "#6375d6"
+  ];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return colors[Math.abs(hash) % colors.length];
+}
 function toast(msg){$("toast").textContent=msg;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",2800);}
 async function loadSeats(){
  if(!db){$("count").textContent="등록 좌석 — 데이터베이스 연결 필요";$("seatList").innerHTML='<p class="empty">공유 기능을 활성화하려면 README의 Supabase 설정을 먼저 완료해 주세요.</p>';return;}
@@ -18,14 +31,15 @@ async function loadSeats(){
  $("count").textContent=`등록 좌석 ${data.length}개`;
  layer.innerHTML="";
  data.forEach(s=>{
-  const p=coords[s.section]; if(!p)return;
-  const b=document.createElement("button");
+ const p=coords[s.section]; if(!p)return;
+ const b=document.createElement("button");
 b.className="pin pin-with-name";
 b.style.left=(p[0]*100)+"%";
 b.style.top=(p[1]*100)+"%";
 b.title=`${s.nickname} · ${s.section}구역 ${s.row_label}열 ${s.seat_number}번`;
 b.setAttribute("aria-label",b.title);
-b.innerHTML=`<span class="pin-dot"></span><span class="pin-name">${safe(s.nickname)}</span>`;
+const color = nicknameColor(s.nickname);
+b.innerHTML=`<span class="pin-dot" style="background:${color}"></span><span class="pin-name" style="background:${color}">${safe(s.nickname)}</span>`;
 b.onclick=()=>toast(b.title);
 layer.appendChild(b); });
  $("seatList").innerHTML=data.length?data.map(s=>`<div class="seat"><div><strong>${safe(s.nickname)}</strong><br><small>${safe(s.show_date||"날짜 미선택")}</small></div><div>${safe(s.section)}구역 · ${safe(s.row_label)}열 · ${safe(s.seat_number)}번</div></div>`).join(""):'<p class="empty">아직 등록된 좌석이 없어요. 첫 좌석을 등록해 보세요!</p>';
